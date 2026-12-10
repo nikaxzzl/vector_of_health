@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Кабинет врача — Vector of Health</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="page-wrapper">
+        <section class="hero-block" style="padding-bottom: 28px;">
+            <header class="header" style="margin-bottom: 24px;">
+                <div class="logo">VECTOR OF HEALTH · ВРАЧ</div>
+                <div class="role-switcher">
+                    <a href="/" class="role-btn">Пациент</a>
+                    <a href="/admin" class="role-btn">Админ</a>
+                    <a href="/doctor" class="role-btn active">Врач</a>
+                </div>
+            </header>
+            <div class="hero-content" style="margin-bottom: 20px;">
+                <h1>Кабинет <span class="accent-italic">врача</span></h1>
+                <p>Выберите профиль специалиста из базы данных</p>
+            </div>
+            
+            <div class="slots" style="justify-content: center;">
+                {% for doc in doctors %}
+                <a href="/doctor?doc_id={{ doc.id_doctor }}" class="role-btn {% if doc.id_doctor == selected_id %}active{% endif %}">{{ doc.full_name }}</a>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="dark-services-block">
+            <div class="section-header">
+                <h2>Расписание <span class="accent-italic">приёмов</span></h2>
+            </div>
+            <div class="appointments-list">
+                {% for app in appointments %}
+                <div class="appointment-item" style="flex-direction: column; align-items: stretch; gap: 12px;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <div>
+                            <strong>{{ app.start_time }} ({{ app.slot_date }}) — Пациент: {{ app.patient_name }}</strong><br>
+                            <small>Телефон: {{ app.phone }} · Оплата: {{ app.payment_type }} · Статус: <span class="status-badge">{{ app.status }}</span></small>
+                        </div>
+                    </div>
+                    
+                    {% if app.status == 'Запланирован' %}
+                    <form action="/doctor/complete/{{ app.id_appointment }}" method="POST" style="display: flex; gap: 8px;">
+                        <input type="text" name="notes" placeholder="Введите диагноз и рекомендации (запишется в audit_log)..." required style="flex: 1; padding: 8px 12px; border-radius: 6px; border: none;">
+                        <button type="submit" class="slot-btn">Отметить: Пришел</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% else %}
+                <p class="empty-msg">У этого специалиста пока нет записей.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+</body>
+</html>

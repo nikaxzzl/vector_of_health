@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Администратор — Vector of Health</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="page-wrapper">
+        <section class="hero-block" style="padding-bottom: 28px;">
+            <header class="header" style="margin-bottom: 24px;">
+                <div class="logo">VECTOR OF HEALTH · АДМИН</div>
+                <div class="role-switcher">
+                    <a href="/" class="role-btn">Пациент</a>
+                    <a href="/admin" class="role-btn active">Админ</a>
+                    <a href="/doctor" class="role-btn">Врач</a>
+                </div>
+            </header>
+            <div class="hero-content" style="margin-bottom: 0;">
+                <h1>Панель <span class="accent-italic">администратора</span></h1>
+                <p>Управление записями пациентов и врачами в PostgreSQL</p>
+            </div>
+        </section>
+
+        <section class="dark-services-block">
+            <div class="section-header">
+                <h2>Журнал <span class="accent-italic">записей</span></h2>
+            </div>
+            <div class="appointments-list">
+                {% for app in appointments %}
+                <div class="appointment-item">
+                    <div>
+                        <strong>{{ app.patient_name }}</strong> ({{ app.phone }}) — <span class="status-badge">{{ app.status }}</span><br>
+                        <small>Врач: {{ app.doctor_name }} ({{ app.specialty }}) · {{ app.slot_date }} в {{ app.start_time }} · {{ app.payment_type }}</small>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        {% if app.status == 'Запланирован' %}
+                        <form action="/admin/noshow/{{ app.id_appointment }}" method="POST">
+                            <button type="submit" class="slot-btn">Не пришел</button>
+                        </form>
+                        <form action="/cancel/{{ app.id_appointment }}" method="POST">
+                            <button type="submit" class="cancel-btn">Отмена</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="empty-msg">Записей в базе пока нет</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="doctors-block">
+            <div class="section-header dark-text">
+                <h2>Добавить <span class="accent-italic">врача</span></h2>
+                <p>Врач и его слоты на завтра сразу сохранятся в БД</p>
+            </div>
+            <form action="/admin/add_doctor" method="POST" class="admin-form">
+                <input type="text" name="name" placeholder="ФИО врача" required>
+                <input type="text" name="spec" placeholder="Специальность (напр. Терапевт)" required>
+                <input type="text" name="cabinet" placeholder="Номер кабинета (напр. 204)" required>
+                <button type="submit" class="btn-pink-full">Добавить в базу</button>
+            </form>
+        </section>
+    </div>
+</body>
+</html>

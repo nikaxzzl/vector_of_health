@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector of Health — Медицинский центр</title>
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <div class="page-wrapper">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <div style="background-color: #e8a8bc; color: #2f4b4d; padding: 18px 24px; border-radius: 12px; font-weight: 600; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <section class="hero-block">
+            <header class="header">
+                <div class="logo">VECTOR OF HEALTH</div>
+                <nav class="nav">
+                    <a href="#promos">Акции</a>
+                    <a href="#services">Услуги</a>
+                    <a href="#doctors">Врачи</a>
+                    <a href="#booking">История приёмов</a>
+                </nav>
+                <div class="role-switcher">
+                    <a href="/" class="role-btn active">Пациент</a>
+                    <a href="/admin" class="role-btn">Админ</a>
+                    <a href="/doctor" class="role-btn">Врач</a>
+                </div>
+            </header>
+
+            <div class="hero-content">
+                <h1>Медицинский центр<br><span class="accent-italic">Vector of Health</span></h1>
+                <p>Часы работы клиники: ежедневно с 08:00 до 22:00.<br>Онлайн-запись к специалистам по ОМС, ДМС и на платной основе.</p>
+            </div>
+
+            <button type="button" onclick="openCustomBooking()" class="btn-pink-full">Записаться на приём</button>
+        </section>
+
+        <section id="promos" class="promos-grid">
+            <div class="promo-card">
+                <h3>— 15% на приём<br>врача-терапевта<br>каждый четверг</h3>
+                <p class="promo-note">Не распространяется на вызов врача на дом и онлайн-консультации</p>
+            </div>
+            <div class="promo-card">
+                <h3>— 20% на повторный<br>приём профильного<br>специалиста</h3>
+                <p class="promo-note">Распространяется на каждое второе посещение в одном месяце</p>
+            </div>
+            <div class="promo-card">
+                <h3>Комплексный<br>чек-ап организма<br>от 13 000 ₽ <span class="old-price">(19 000 ₽)</span></h3>
+                <p class="promo-note">Полное обследование и консультация врача по результатам</p>
+            </div>
+        </section>
+
+        <section id="services" class="dark-services-block">
+            <div class="section-header">
+                <h2>Каталог <span class="accent-italic">услуг</span></h2>
+                <p>Длительность приёма (30, 45 или 60 мин) зависит от выбранной услуги</p>
+            </div>
+
+            <div class="services-grid">
+                {% for srv in services[:8] %}
+                <div class="service-card {% if loop.index in [1, 8] %}card-pink{% endif %}">
+                    <div class="card-top">
+                        <h3>{{ srv.name }}</h3>
+                        {% if loop.index not in [1, 8] %}<span class="badge-icon">🩺</span>{% endif %}
+                    </div>
+                    <p>{{ srv.specialty }} · {{ srv.duration_min }} мин · <strong>{{ srv.price }} ₽</strong></p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section id="doctors" class="doctors-block">
+            <div class="section-header dark-text">
+                <h2>Наши <span class="accent-italic">специалисты</span></h2>
+                <p>Фильтр по специальности и актуальные свободные слоты из расписания</p>
+                
+                <div class="slots" style="justify-content: center; margin-top: 16px;">
+                    <a href="/#doctors" class="role-btn" style="background: {% if not spec_filter %}#3a5a5c{% else %}#ffffff{% endif %}; color: {% if not spec_filter %}#ffffff{% else %}#2f4b4d{% endif %};">Все врачи</a>
+                    {% for sp in specialties %}
+                    <a href="/?specialty={{ sp }}#doctors" class="role-btn" style="background: {% if spec_filter == sp %}#3a5a5c{% else %}#ffffff{% endif %}; color: {% if spec_filter == sp %}#ffffff{% else %}#2f4b4d{% endif %};">{{ sp }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="doctors-grid">
+                {% for doc in doctors %}
+                <div class="doctor-card">
+                    <div class="doctor-info">
+                        <span class="doc-spec">{{ doc.specialty }} · Каб. {{ doc.cabinet or '101' }} · ★ {{ doc.rating or '5.0' }}</span>
+                        <h3>{{ doc.full_name }}</h3>
+                        <p class="doc-price">Приём от: {{ doc.price }} ₽</p>
+                    </div>
+                    <div class="slots">
+                        {% for s in doc.slots %}
+                        <button type="button" class="slot-btn" onclick="openSlotBooking('{{ doc.id_doctor }}', '{{ doc.full_name }}', '{{ doc.specialty }}', '{{ s.id_slot }}', '{{ s.slot_date }} {{ s.time_str }}')">
+                            {{ s.slot_date }} · {{ s.time_str }}
+                        </button>
+                        {% endfor %}
+                        <button type="button" class="slot-btn" onclick="openCustomBooking('{{ doc.id_doctor }}')">Выбрать дату и время</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section id="booking" class="dark-services-block">
+            <div class="section-header">
+                <h2>История <span class="accent-italic">приёмов</span></h2>
+                <p>Ваши записи, статусы визитов и заключения врачей</p>
+            </div>
+            <div class="appointments-list">
+                {% if appointments %}
+                    {% for app in appointments %}
+                    <div class="appointment-item">
+                        <div>
+                            <strong>{{ app.doctor_name }}</strong> ({{ app.specialty }}, каб. {{ app.cabinet }}) — <span class="status-badge">{{ app.status }}</span><br>
+                            <small>Пациент: {{ app.patient_name }} · Услуга: {{ app.service_name or 'Консультация' }} ({{ app.duration_min or 30 }} мин)</small><br>
+                            <small>Дата и время: {{ app.slot_date }} в {{ app.start_time }} · Оплата: {{ app.payment_type }} {% if app.policy_number %}(Полис: {{ app.policy_number }}){% endif %}</small>
+                            {% if app.doctor_notes %}
+                            <div style="margin-top: 8px; padding: 8px 12px; background: #3a5a5c; border-radius: 6px; font-size: 12px; color: #e8a8bc;">
+                                📋 {{ app.doctor_notes }}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% if app.status == 'Запланирован' %}
+                        <form action="/cancel/{{ app.id_appointment }}" method="POST">
+                            <button type="submit" class="cancel-btn">Отменить</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="empty-msg">Активных записей пока нет.</p>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <div id="bookingModal" class="modal">
+        <div class="modal-content" style="max-height: 90vh; overflow-y: auto;">
+            <span class="close-btn" onclick="closeBooking()">&times;</span>
+            <h3>Запись <span class="accent-italic">на приём</span></h3>
+            <p id="modal-doc-info" class="modal-subtitle">Заполните данные для оформления визита</p>
+            
+            <form action="/book" method="POST" id="bookingForm">
+                <input type="hidden" name="id_slot" id="inputSlotId">
+                
+                <select name="id_doctor" id="selectDoctor" required style="padding: 10px 12px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                    {% for doc in doctors %}
+                    <option value="{{ doc.id_doctor }}">{{ doc.full_name }} ({{ doc.specialty }})</option>
+                    {% endfor %}
+                </select>
+
+                <select name="id_service" style="padding: 10px 12px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                    <option value="">-- Выберите услугу из каталога --</option>
+                    {% for srv in services %}
+                    <option value="{{ srv.id_service }}">{{ srv.name }} ({{ srv.duration_min }} мин · {{ srv.price }} ₽)</option>
+                    {% endfor %}
+                </select>
+
+                <div id="customDateTimeBlock" style="display: flex; flex-direction: column; gap: 10px;">
+                    <label style="font-size: 12px; color: #d6e4e5; margin-bottom: -6px;">Дата и время приёма (08:00 – 22:00):</label>
+                    <input type="date" name="booking_date" id="inputDate">
+                    <input type="time" name="booking_time" id="inputTime">
+                </div>
+                
+                <select name="payment_type" required style="padding: 10px 12px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                                <select name="payment_type" required style="padding: 10px 12px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                    <option value="Платно">Тип оплаты: Платно</option>
+                    <option value="ОМС">Тип оплаты: По полису ОМС</option>
+                    <option value="ДМС">Тип оплаты: По полису ДМС</option>
+                </select>
+
+                <input type="text" name="patient_name" placeholder="Ваше ФИО *" required>
+                <label style="font-size: 12px; color: #d6e4e5; margin-bottom: -6px;">Дата рождения пациента *:</label>
+                <input type="date" name="birth_date" required>
+                <input type="tel" name="patient_phone" placeholder="Телефон (+7 ...) *" required>
+                <input type="email" name="patient_email" placeholder="E-mail (необязательно)">
+                
+                <div style="display: flex; gap: 8px;">
+                    <select name="policy_type" style="width: 35%; padding: 10px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                        <option value="">Без полиса</option>
+                        <option value="ОМС">ОМС</option>
+                        <option value="ДМС">ДМС</option>
+                    </select>
+                    <input type="text" name="policy_number" placeholder="Номер полиса" style="width: 65%;">
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #d6e4e5; cursor: pointer;">
+                    <input type="checkbox" name="consent_agreed" value="1" required style="width: 16px; height: 16px;">
+                    Согласен на обработку персональных данных (152-ФЗ) *
+                </label>
+
+                <button type="submit" class="btn-pink-full">Подтвердить запись</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
