@@ -4,13 +4,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Кабинет врача — Vector of Health</title>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <div class="page-wrapper">
-        <section class="hero-block" style="padding-bottom: 28px;">
-            <header class="header" style="margin-bottom: 24px;">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <div style="background-color: #e8a8bc; color: #2f4b4d; padding: 18px 24px; border-radius: 12px; font-weight: 600; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <section class="hero-block">
+            <header class="header">
                 <div class="logo">VECTOR OF HEALTH · ВРАЧ</div>
                 <div class="role-switcher">
                     <a href="/" class="role-btn">Пациент</a>
@@ -18,14 +30,17 @@
                     <a href="/doctor" class="role-btn active">Врач</a>
                 </div>
             </header>
-            <div class="hero-content" style="margin-bottom: 20px;">
+
+            <div class="hero-content" style="margin-bottom: 24px;">
                 <h1>Кабинет <span class="accent-italic">врача</span></h1>
                 <p>Выберите профиль специалиста из базы данных</p>
             </div>
-            
+
             <div class="slots" style="justify-content: center;">
                 {% for doc in doctors %}
-                <a href="/doctor?doc_id={{ doc.id_doctor }}" class="role-btn {% if doc.id_doctor == selected_id %}active{% endif %}">{{ doc.full_name }}</a>
+                <a href="/doctor?doc_id={{ doc.id_doctor }}" class="role-btn {% if doc.id_doctor == selected_id %}active{% endif %}" style="padding: 10px 16px; font-size: 13px;">
+                    {{ doc.full_name }} ({{ doc.specialty }})
+                </a>
                 {% endfor %}
             </div>
         </section>
@@ -33,21 +48,37 @@
         <section class="dark-services-block">
             <div class="section-header">
                 <h2>Расписание <span class="accent-italic">приёмов</span></h2>
+                <p>Карточка пациента, история визитов и оформление заключения</p>
             </div>
+
             <div class="appointments-list">
                 {% for app in appointments %}
                 <div class="appointment-item" style="flex-direction: column; align-items: stretch; gap: 12px;">
-                    <div style="display: flex; justify-content: space-between;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
                         <div>
-                            <strong>{{ app.start_time }} ({{ app.slot_date }}) — Пациент: {{ app.patient_name }}</strong><br>
-                            <small>Телефон: {{ app.phone }} · Оплата: {{ app.payment_type }} · Статус: <span class="status-badge">{{ app.status }}</span></small>
+                            <strong>{{ app.start_time }} ({{ app.slot_date }}) — Пациент: {{ app.patient_name }}</strong>
+                            <span class="status-badge" style="margin-left: 8px;">{{ app.status }}</span><br>
+                            <small>
+                                Дата рождения: {{ app.birth_date or '—' }} · Тел: {{ app.phone or '—' }}
+                                {% if app.policy_number %} · Полис: {{ app.policy_number }}{% endif %}
+                            </small><br>
+                            <small>
+                                Услуга: {{ app.service_name or 'Консультация' }} · Завершённых визитов в клинике: <strong>{{ app.past_visits or 0 }}</strong>
+                            </small>
                         </div>
                     </div>
-                    
-                    {% if app.status == 'Запланирован' %}
-                    <form action="/doctor/complete/{{ app.id_appointment }}" method="POST" style="display: flex; gap: 8px;">
-                        <input type="text" name="notes" placeholder="Введите диагноз и рекомендации (запишется в audit_log)..." required style="flex: 1; padding: 8px 12px; border-radius: 6px; border: none;">
-                        <button type="submit" class="slot-btn">Отметить: Пришел</button>
+
+                    {% if app.doctor_notes %}
+                    <div style="padding: 10px 14px; background: #3a5a5c; border-radius: 8px; font-size: 13px; color: #e8a8bc;">
+                        📋 {{ app.doctor_notes }}
+                    </div>
+                    {% endif %}
+
+                    {% if app.status not in ['Завершён', 'Завершен', 'Отмена', 'Отменена', 'Не пришел'] %}
+                    <form action="/doctor/complete/{{ app.id_appointment }}" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
+                        <input type="text" name="notes" placeholder="Диагноз, рекомендации или статус «Здоров» *" required
+                               style="flex: 1; min-width: 240px; padding: 10px 14px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                        <button type="submit" class="slot-btn">Завершить приём</button>
                     </form>
                     {% endif %}
                 </div>

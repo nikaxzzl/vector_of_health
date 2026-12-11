@@ -41,6 +41,8 @@ body {
     align-items: center;
     font-size: 13px;
     margin-bottom: 56px;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
 .logo {
@@ -174,6 +176,11 @@ body {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    transition: transform 0.15s;
+}
+
+.service-card:hover {
+    transform: translateY(-2px);
 }
 
 .service-card h3 {
@@ -229,12 +236,18 @@ body {
 
 .role-btn {
     color: #d6e4e5;
+    background: #2b4446;
     text-decoration: none;
     padding: 6px 12px;
     border-radius: 6px;
     font-size: 12px;
     font-weight: 500;
     transition: 0.2s;
+}
+
+.role-btn:hover {
+    background: #4a6c6e;
+    color: #ffffff;
 }
 
 .role-btn.active {
@@ -338,6 +351,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
 .status-badge {
@@ -357,6 +372,7 @@ body {
     border-radius: 6px;
     cursor: pointer;
     font-size: 12px;
+    transition: 0.2s;
 }
 
 .cancel-btn:hover {
@@ -372,7 +388,8 @@ body {
     gap: 12px;
 }
 
-.admin-form input {
+.admin-form input,
+.admin-form select {
     padding: 12px 14px;
     border-radius: 8px;
     border: 1px solid #b8d1d1;
@@ -392,6 +409,7 @@ body {
     justify-content: center;
     align-items: center;
     z-index: 1000;
+    padding: 16px;
 }
 
 .modal-content {
@@ -400,7 +418,7 @@ body {
     padding: 32px;
     border-radius: 16px;
     width: 100%;
-    max-width: 420px;
+    max-width: 440px;
     position: relative;
 }
 
@@ -430,7 +448,8 @@ body {
     gap: 12px;
 }
 
-#bookingForm input {
+#bookingForm input,
+#bookingForm select {
     padding: 12px 14px;
     border-radius: 8px;
     border: 1px solid #5b7e80;
