@@ -14,9 +14,7 @@
         {% with messages = get_flashed_messages() %}
           {% if messages %}
             {% for message in messages %}
-              <div style="background-color: #e8a8bc; color: #2f4b4d; padding: 18px 24px; border-radius: 12px; font-weight: 600; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
-                {{ message }}
-              </div>
+              <div class="flash-msg">{{ message }}</div>
             {% endfor %}
           {% endif %}
         {% endwith %}
@@ -54,7 +52,7 @@
             <div class="appointments-list">
                 {% for app in appointments %}
                 <div class="appointment-item" style="flex-direction: column; align-items: stretch; gap: 12px;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
+                    <div class="doctor-app-top">
                         <div>
                             <strong>{{ app.start_time }} ({{ app.slot_date }}) — Пациент: {{ app.patient_name }}</strong>
                             <span class="status-badge" style="margin-left: 8px;">{{ app.status }}</span><br>
@@ -63,27 +61,51 @@
                                 {% if app.policy_number %} · Полис: {{ app.policy_number }}{% endif %}
                             </small><br>
                             <small>
-                                Услуга: {{ app.service_name or 'Консультация' }} · Завершённых визитов в клинике: <strong>{{ app.past_visits or 0 }}</strong>
+                                Услуга: {{ app.service_name or 'Консультация' }} · Завершённых визитов: <strong>{{ app.past_visits or 0 }}</strong>
                             </small>
                         </div>
                     </div>
 
                     {% if app.doctor_notes %}
-                    <div style="padding: 10px 14px; background: #3a5a5c; border-radius: 8px; font-size: 13px; color: #e8a8bc;">
-                        📋 {{ app.doctor_notes }}
-                    </div>
+                    <div class="doctor-note">📋 {{ app.doctor_notes }}</div>
                     {% endif %}
 
                     {% if app.status not in ['Завершён', 'Завершен', 'Отмена', 'Отменена', 'Не пришел'] %}
-                    <form action="/doctor/complete/{{ app.id_appointment }}" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
-                        <input type="text" name="notes" placeholder="Диагноз, рекомендации или статус «Здоров» *" required
-                               style="flex: 1; min-width: 240px; padding: 10px 14px; border-radius: 8px; border: 1px solid #5b7e80; background: #2b4446; color: #ffffff; font-size: 13px;">
+                    <form action="/doctor/complete/{{ app.id_appointment }}" method="POST" class="complete-form">
+                        <input type="text" name="notes" placeholder="Диагноз, рекомендации или статус «Здоров» *" required class="complete-input">
                         <button type="submit" class="slot-btn">Завершить приём</button>
                     </form>
                     {% endif %}
                 </div>
                 {% else %}
                 <p class="empty-msg">У этого специалиста пока нет записей.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Блокировка слотов врачом -->
+        <section class="dark-services-block" style="margin-top: 20px;">
+            <div class="section-header">
+                <h2>Мои <span class="accent-italic">слоты</span></h2>
+                <p>Врач может блокировать свои свободные часы (совещание, операция)</p>
+            </div>
+            <div class="appointments-list">
+                {% for s in doctor_slots %}
+                <div class="appointment-item">
+                    <div>
+                        <strong>{{ s.slot_date }} ({{ s.start_time }}–{{ s.end_time }})</strong>
+                        — <span class="status-badge">{{ s.status }}</span>
+                    </div>
+                    {% if s.status == 'Свободен' %}
+                    <form action="/doctor/block_slot/{{ s.id_slot }}" method="POST" class="block-form">
+                        <input type="hidden" name="doc_id" value="{{ selected_id }}">
+                        <input type="text" name="reason" placeholder="Причина" required class="block-reason">
+                        <button type="submit" class="btn-small btn-yellow">Заблокировать</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% else %}
+                <p class="empty-msg">Слотов нет</p>
                 {% endfor %}
             </div>
         </section>

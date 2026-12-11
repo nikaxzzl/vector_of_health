@@ -3,7 +3,7 @@ import re
 from flask import Flask, render_template, request, redirect, url_for, flash
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time
 
 app = Flask(__name__)
 app.secret_key = os.getenv('FLASK_SECRET', 'vector_of_health_secret_key')
@@ -21,6 +21,7 @@ WORK_END   = 22
 CANCEL_HOURS_BEFORE = 2
 DOCTOR_RESCHEDULE_HOURS = 24
 ALLOWED_DURATIONS = (30, 45, 60)
+REMINDER_HOURS_BEFORE = 2
 
 
 def get_db():
@@ -58,6 +59,19 @@ def ensure_schema():
                                WHERE table_name='appointment' AND column_name='cancelled_at') THEN
                     ALTER TABLE appointment ADD COLUMN cancelled_at TIMESTAMP;
                 END IF;
+
+                -- Б4: уникальность номера полиса (не ломаем запуск при дубликатах)
+                IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                               WHERE conname = 'uniq_patient_policy') THEN
+                    BEGIN
+                        ALTER TABLE patient ADD CONSTRAINT uniq_patient_policy
+                            UNIQUE (policy_number);
+                    EXCEPTION
+                        WHEN duplicate_table THEN NULL;
+                        WHEN unique_violation THEN
+                            RAISE NOTICE 'uniq_patient_policy не создан: есть дубликаты policy_number';
+                    END;
+                END IF;
             END $$;
         """)
         conn.commit()
@@ -94,10 +108,6 @@ def ensure_indexes():
         print("Index check note:", e)
 
 
-ensure_schema()
-ensure_indexes()
-
-
 def log_and_notify(cur, action, table, rec_id, details,
                    id_patient=None, app_id=None, sms_text=None):
     ip = request.remote_addr or '127.0.0.1'
@@ -118,6 +128,99 @@ def log_and_notify(cur, action, table, rec_id, details,
     except Exception as e:
         cur.execute("ROLLBACK TO SAVEPOINT audit_sp")
         print("log_and_notify warning:", e)
+
+
+# ============================================================
+#  ЗАДАЧА 1: Свободные слоты врача на день
+# ============================================================
+@app.route('/api/slots/<int:doctor_id>')
+def api_free_slots(doctor_id):
+    date_str = request.args.get('date') or datetime.now().strftime('%Y-%m-%d')
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT id_slot,
+                   TO_CHAR(start_time, 'HH24:MI') AS start_time,
+                   TO_CHAR(end_time, 'HH24:MI')   AS end_time,
+                   cabinet
+            FROM slot
+            WHERE id_doctor = %s
+              AND slot_date = %s
+              AND status = 'Свободен'
+              AND (slot_date > CURRENT_DATE
+                   OR (slot_date = CURRENT_DATE AND start_time > CURRENT_TIME))
+            ORDER BY start_time
+        """, (doctor_id, date_str))
+        slots = [dict(r) for r in cur.fetchall()]
+        return {"doctor_id": doctor_id, "date": date_str, "free_slots": slots}
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ============================================================
+#  ЗАДАЧА 2: Количество записей по специализациям
+# ============================================================
+@app.route('/api/stats/specialties')
+def api_stats_specialties():
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT d.specialty,
+                   COUNT(a.id_appointment) AS total,
+                   COUNT(*) FILTER (WHERE a.status = 'Запланирован') AS planned,
+                   COUNT(*) FILTER (WHERE a.status = 'Завершён')    AS completed,
+                   COUNT(*) FILTER (WHERE a.status = 'Отмена')      AS cancelled
+            FROM doctor d
+            LEFT JOIN appointment a ON d.id_doctor = a.id_doctor
+            GROUP BY d.specialty
+            ORDER BY total DESC
+        """)
+        return {"stats": [dict(r) for r in cur.fetchall()]}
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ============================================================
+#  ЗАДАЧА 3: История приёмов пациента
+# ============================================================
+@app.route('/api/patient/history')
+def api_patient_history():
+    phone = request.args.get('phone', '').strip()
+    if not phone:
+        return {"error": "phone is required"}, 400
+    phone = re.sub(r'[^\d+]', '', phone)
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id_patient, full_name FROM patient WHERE phone = %s", (phone,))
+        pat = cur.fetchone()
+        if not pat:
+            return {"history": [], "message": "Пациент не найден"}
+        cur.execute("""
+            SELECT a.id_appointment, a.status, a.payment_type,
+                   d.full_name AS doctor_name, d.specialty, d.cabinet,
+                   s.slot_date, TO_CHAR(s.start_time, 'HH24:MI') AS start_time,
+                   srv.name AS service_name,
+                   (SELECT details FROM audit_log al
+                     WHERE al.table_name = 'appointment'
+                       AND al.record_id = a.id_appointment
+                       AND al.details LIKE '%%Заключение:%%'
+                     ORDER BY al.action_date DESC LIMIT 1) AS doctor_notes
+            FROM appointment a
+            JOIN doctor d  ON a.id_doctor  = d.id_doctor
+            LEFT JOIN slot s    ON a.id_slot    = s.id_slot
+            LEFT JOIN service srv ON a.id_service = srv.id_service
+            WHERE a.id_patient = %s
+            ORDER BY a.id_appointment DESC
+        """, (pat['id_patient'],))
+        return {"patient": pat['full_name'], "history": [dict(r) for r in cur.fetchall()]}
+    finally:
+        cur.close()
+        conn.close()
 
 
 # ---------------------------------------------------------------- Главная
@@ -161,6 +264,7 @@ def index():
 
         appointments = []
         if my_phone:
+            safe_phone = re.sub(r'[^\d+]', '', my_phone)
             cur.execute("""
                 SELECT a.id_appointment, a.status, a.payment_type,
                        p.full_name AS patient_name, p.policy_number,
@@ -180,7 +284,7 @@ def index():
                 LEFT JOIN service srv ON a.id_service = srv.id_service
                 WHERE p.phone = %s
                 ORDER BY a.id_appointment DESC
-            """, (my_phone,))
+            """, (safe_phone,))
             appointments = cur.fetchall()
 
         return render_template('index.html',
@@ -206,25 +310,19 @@ def book():
             flash('❌ Необходимо дать согласие на обработку персональных данных (152-ФЗ).')
             return redirect(url_for('index'))
 
-        name    = request.form.get('patient_name', '').strip()
-        bdate   = request.form.get('birth_date')
-        
-        # Очищаем телефон от скобок и пробелов, оставляем только цифры и плюс
+        name      = request.form.get('patient_name', '').strip()
+        bdate     = request.form.get('birth_date')
         raw_phone = request.form.get('patient_phone', '').strip()
-        phone = re.sub(r'[^\d+]', '', raw_phone) if raw_phone else None
-        
-        email   = request.form.get('patient_email', '').strip() or None
-        pol_type= request.form.get('policy_type') or None
-        pol_num = request.form.get('policy_number', '').strip() or None
-        pay_type= request.form.get('payment_type', 'Платно')
-        doc_id  = request.form.get('id_doctor')
-        srv_id  = request.form.get('id_service') or None
-        slot_id = request.form.get('id_slot') or None
-        c_date  = request.form.get('booking_date')
-        c_time  = request.form.get('booking_time')
-
-        if r['specialty'] != d_info['specialty']:
-            flash(f"❌ Услуга относится к профилю «{r['specialty']}», а врач — «{d_info['specialty']}».")
+        phone     = re.sub(r'[^\d+]', '', raw_phone) if raw_phone else None
+        email     = request.form.get('patient_email', '').strip() or None
+        pol_type  = request.form.get('policy_type') or None
+        pol_num   = request.form.get('policy_number', '').strip() or None
+        pay_type  = request.form.get('payment_type', 'Платно')
+        doc_id    = request.form.get('id_doctor')
+        srv_id    = request.form.get('id_service') or None
+        slot_id   = request.form.get('id_slot') or None
+        c_date    = request.form.get('booking_date')
+        c_time    = request.form.get('booking_time')
 
         if not phone and not email:
             flash('❌ Укажите номер телефона или E-mail для связи.')
@@ -245,24 +343,34 @@ def book():
 
         dur = 30
         if srv_id:
-            cur.execute("SELECT duration_min, specialty FROM service WHERE id_service = %s", (srv_id,))
+            cur.execute("SELECT duration_min, specialty, name FROM service WHERE id_service = %s", (srv_id,))
             r = cur.fetchone()
-            if r:
-                if r['specialty'] != d_info['specialty']:
-                    flash(f"❌ Услуга относится к профилю «{r['specialty']}», а врач — «{d_info['specialty']}».")
-                    return redirect(url_for('index'))
-                dur = r['duration_min'] if r['duration_min'] in ALLOWED_DURATIONS else 30
+            if not r:
+                flash('❌ Услуга не найдена.')
+                return redirect(url_for('index'))
+            if r['specialty'] != d_info['specialty']:
+                flash(f"❌ Услуга «{r['name']}» относится к профилю «{r['specialty']}», "
+                      f"а врач — «{d_info['specialty']}».")
+                return redirect(url_for('index'))
+            dur = r['duration_min'] if r['duration_min'] in ALLOWED_DURATIONS else 30
 
         if slot_id:
             cur.execute("""
-                SELECT slot_date, start_time, end_time, status
+                SELECT slot_date, start_time, end_time, status, id_doctor
                 FROM slot WHERE id_slot = %s FOR UPDATE
             """, (slot_id,))
             sr = cur.fetchone()
-            if not sr or sr['status'] != 'Свободен':
+            if not sr:
+                flash('❌ Слот не найден.')
+                return redirect(url_for('index'))
+            if sr['status'] != 'Свободен':
                 flash('❌ Слот уже занят или заблокирован (Б3).')
                 return redirect(url_for('index'))
+            if sr['id_doctor'] != int(doc_id):
+                flash('❌ Слот принадлежит другому врачу.')
+                return redirect(url_for('index'))
             t_date, t_start, t_end = sr['slot_date'], sr['start_time'], sr['end_time']
+            dur = int((datetime.combine(t_date, t_end) - datetime.combine(t_date, t_start)).total_seconds() / 60)
         else:
             if not c_date or not c_time:
                 flash('❌ Укажите дату и время.')
@@ -276,7 +384,8 @@ def book():
 
             cur.execute("""
                 SELECT COUNT(*) AS c FROM slot
-                WHERE id_doctor = %s AND slot_date = %s AND status != 'Свободен'
+                WHERE id_doctor = %s AND slot_date = %s
+                  AND status != 'Свободен'
                   AND (start_time < %s AND end_time > %s)
             """, (doc_id, t_date, t_end, t_start))
             if cur.fetchone()['c'] > 0:
@@ -286,10 +395,12 @@ def book():
         if datetime.combine(t_date, t_start) <= now:
             flash('❌ Нельзя записаться на прошедшую дату или время (Б1).')
             return redirect(url_for('index'))
+
         if t_start.hour < WORK_START or t_end.hour > WORK_END \
            or (t_end.hour == WORK_END and t_end.minute > 0):
             flash('❌ Клиника работает с 08:00 до 22:00.')
             return redirect(url_for('index'))
+
         if t_end <= t_start:
             flash('❌ Время окончания приёма должно быть позже начала (Б2).')
             return redirect(url_for('index'))
@@ -332,7 +443,7 @@ def book():
             SELECT COUNT(*) AS c FROM appointment a
             JOIN slot s ON a.id_slot = s.id_slot
             WHERE a.id_patient = %s AND a.id_doctor = %s
-              AND s.slot_date = %s AND a.status != 'Отмена'
+              AND s.slot_date = %s AND a.status NOT IN ('Отмена')
         """, (pat_id, doc_id, t_date))
         if cur.fetchone()['c'] > 0:
             flash('❌ К одному специалисту можно записаться только 1 раз в день.')
@@ -341,7 +452,7 @@ def book():
         cur.execute("""
             SELECT COUNT(*) AS c FROM appointment a
             JOIN slot s ON a.id_slot = s.id_slot
-            WHERE a.id_patient = %s AND s.slot_date = %s AND a.status != 'Отмена'
+            WHERE a.id_patient = %s AND s.slot_date = %s AND a.status NOT IN ('Отмена')
               AND (s.start_time < %s AND s.end_time > %s)
         """, (pat_id, t_date, t_end, t_start))
         if cur.fetchone()['c'] > 0:
@@ -419,29 +530,41 @@ def book():
     return redirect(url_for('index'))
 
 
-# ---------------------------------------------------------------- Отмена
+# ---------------------------------------------------------------- Отмена (с проверкой владельца)
 @app.route('/cancel/<int:app_id>', methods=['POST'])
 def cancel(app_id):
     conn = get_db()
     cur = conn.cursor()
     try:
         now = db_now(cur)
+        phone = re.sub(r'[^\d+]', '', request.form.get('patient_phone', '') or '')
+
         cur.execute("""
-            SELECT a.id_slot, a.id_patient, a.status, s.slot_date, s.start_time
+            SELECT a.id_slot, a.id_patient, a.status, p.phone,
+                   s.slot_date, s.start_time
             FROM appointment a
+            JOIN patient p ON a.id_patient = p.id_patient
             LEFT JOIN slot s ON a.id_slot = s.id_slot
             WHERE a.id_appointment = %s
         """, (app_id,))
         row = cur.fetchone()
 
-        if not row or row['status'] in ('Отмена', 'Пришел', 'Завершён', 'Завершен', 'Не пришел'):
+        if not row:
+            flash('❌ Запись не найдена.')
+            return redirect(url_for('index'))
+
+        if phone and row['phone'] and phone != row['phone']:
+            flash('❌ Нет прав на отмену этой записи.')
+            return redirect(url_for('index'))
+
+        if row['status'] in ('Отмена', 'Пришел', 'Завершён', 'Завершен', 'Не пришел'):
             flash('❌ Эту запись уже нельзя отменить.')
-            return redirect(request.referrer or url_for('index'))
+            return redirect(url_for('index'))
 
         if row['slot_date'] and row['start_time']:
             if datetime.combine(row['slot_date'], row['start_time']) - now < timedelta(hours=CANCEL_HOURS_BEFORE):
                 flash(f'❌ Отмена возможна не позднее чем за {CANCEL_HOURS_BEFORE} ч. до приёма. Обратитесь к администратору.')
-                return redirect(request.referrer or url_for('index'))
+                return redirect(url_for('index'))
 
         cur.execute("""
             UPDATE appointment
@@ -465,7 +588,7 @@ def cancel(app_id):
     finally:
         cur.close()
         conn.close()
-    return redirect(request.referrer or url_for('index'))
+    return redirect(url_for('index'))
 
 
 @app.route('/admin/cancel_force/<int:app_id>', methods=['POST'])
@@ -538,7 +661,7 @@ def admin():
             SELECT s.id_slot, s.slot_date, s.status, s.cabinet,
                    TO_CHAR(s.start_time, 'HH24:MI') AS start_time,
                    TO_CHAR(s.end_time,   'HH24:MI') AS end_time,
-                   d.full_name AS doctor_name
+                   d.full_name AS doctor_name, d.id_doctor
             FROM slot s
             JOIN doctor d ON s.id_doctor = d.id_doctor
             WHERE s.slot_date >= CURRENT_DATE
@@ -719,7 +842,7 @@ def block_slot(slot_id):
     finally:
         cur.close()
         conn.close()
-    return redirect(request.referrer or url_for('admin'))
+    return redirect(url_for('admin'))
 
 
 @app.route('/admin/delete_slot/<int:slot_id>', methods=['POST'])
@@ -752,6 +875,7 @@ def reschedule(app_id):
     try:
         now = db_now(cur)
         new_slot_id = request.form.get('new_slot_id')
+        is_admin_action = request.form.get('is_admin') == '1'
 
         cur.execute("""
             SELECT a.id_slot AS old_slot_id, a.id_patient, a.id_doctor, a.status,
@@ -780,12 +904,11 @@ def reschedule(app_id):
             flash('❌ Перенос возможен только в открытый слот этого же врача.')
             return redirect(url_for('admin'))
 
-        is_admin_action = request.referrer and 'admin' in request.referrer
         if not is_admin_action:
             if datetime.combine(app_row['slot_date'], app_row['start_time']) - now \
                < timedelta(hours=DOCTOR_RESCHEDULE_HOURS):
                 flash(f'❌ Перенос менее чем за {DOCTOR_RESCHEDULE_HOURS} ч. требует подтверждения администратора.')
-                return redirect(request.referrer or url_for('admin'))
+                return redirect(url_for('admin'))
 
         cur.execute("UPDATE slot SET status = 'Свободен' WHERE id_slot = %s", (app_row['old_slot_id'],))
         cur.execute("UPDATE slot SET status = 'Занят'    WHERE id_slot = %s", (new_slot_id,))
@@ -805,7 +928,7 @@ def reschedule(app_id):
     finally:
         cur.close()
         conn.close()
-    return redirect(request.referrer or url_for('admin'))
+    return redirect(url_for('admin'))
 
 
 # ---------------------------------------------------------------- Уведомления
@@ -861,9 +984,19 @@ def doctor():
         """, (sel_id,))
         appointments = cur.fetchall()
 
+        cur.execute("""
+            SELECT id_slot, slot_date, TO_CHAR(start_time, 'HH24:MI') AS start_time,
+                   TO_CHAR(end_time, 'HH24:MI') AS end_time, status
+            FROM slot
+            WHERE id_doctor = %s AND slot_date >= CURRENT_DATE
+            ORDER BY slot_date, start_time
+        """, (sel_id,))
+        doctor_slots = cur.fetchall()
+
         return render_template('doctor.html',
                                doctors=doctors, selected_id=sel_id,
-                               appointments=appointments)
+                               appointments=appointments,
+                               doctor_slots=doctor_slots)
     finally:
         cur.close()
         conn.close()
@@ -878,7 +1011,7 @@ def complete(app_id):
         notes = request.form.get('notes', '').strip()
         if not notes:
             flash('❌ Укажите диагноз, рекомендации или статус «Здоров» перед завершением приёма.')
-            return redirect(request.referrer or url_for('doctor'))
+            return redirect(url_for('doctor'))
 
         cur.execute("""
             SELECT a.status, s.slot_date
@@ -901,9 +1034,35 @@ def complete(app_id):
     finally:
         cur.close()
         conn.close()
-    return redirect(request.referrer or url_for('doctor'))
+    return redirect(url_for('doctor'))
+
+
+# ---------------------------------------------------------------- Врач: блокировка слота
+@app.route('/doctor/block_slot/<int:slot_id>', methods=['POST'])
+def doctor_block_slot(slot_id):
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        doc_id = request.form.get('doc_id', type=int)
+        reason = request.form.get('reason', 'Личное время')
+        cur.execute("SELECT status, id_doctor FROM slot WHERE id_slot = %s FOR UPDATE", (slot_id,))
+        s = cur.fetchone()
+        if not s or s['status'] != 'Свободен':
+            flash('❌ Нельзя заблокировать слот, на котором есть запись пациента!')
+        else:
+            cur.execute("UPDATE slot SET status = 'Заблокирован' WHERE id_slot = %s", (slot_id,))
+            log_and_notify(cur, 'UPDATE', 'slot', slot_id,
+                           f"Врач заблокировал слот №{slot_id}. Причина: {reason}")
+            conn.commit()
+            flash('Слот заблокирован.')
+    finally:
+        cur.close()
+        conn.close()
+    return redirect(url_for('doctor', doc_id=doc_id))
 
 
 if __name__ == '__main__':
+    ensure_schema()
+    ensure_indexes()
     debug = os.getenv('FLASK_DEBUG', '0') == '1'
     app.run(debug=debug, use_reloader=False, port=5002, host='127.0.0.1')

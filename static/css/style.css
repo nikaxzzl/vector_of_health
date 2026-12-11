@@ -26,6 +26,18 @@ body {
     color: #e8a8bc;
 }
 
+/* ---------- Flash-сообщения ---------- */
+.flash-msg {
+    background-color: #e8a8bc;
+    color: #2f4b4d;
+    padding: 18px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+/* ---------- Общие блоки ---------- */
 .hero-block,
 .dark-services-block {
     background-color: #3a5a5c;
@@ -87,6 +99,7 @@ body {
     line-height: 1.5;
 }
 
+/* ---------- Кнопки ---------- */
 .btn-pink-full {
     display: block;
     width: 100%;
@@ -107,6 +120,45 @@ body {
     opacity: 0.92;
 }
 
+.btn-small {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.btn-small:hover { opacity: 0.85; }
+
+.btn-yellow {
+    background: #f0ad4e;
+    color: #1e2f30;
+}
+
+.btn-pink {
+    background: #e8a8bc;
+    color: #2f4b4d;
+}
+
+.cancel-btn {
+    background: transparent;
+    border: 1px solid #e8a8bc;
+    color: #e8a8bc;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: 0.2s;
+}
+
+.cancel-btn:hover {
+    background: #e8a8bc;
+    color: #2f4b4d;
+}
+
+/* ---------- Промо ---------- */
 .promos-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -142,6 +194,7 @@ body {
     margin-top: 24px;
 }
 
+/* ---------- Секции ---------- */
 .section-header {
     text-align: center;
     max-width: 480px;
@@ -161,6 +214,7 @@ body {
     line-height: 1.5;
 }
 
+/* ---------- Услуги ---------- */
 .services-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -226,6 +280,7 @@ body {
     text-align: center;
 }
 
+/* ---------- Переключатель ролей ---------- */
 .role-switcher {
     display: flex;
     gap: 6px;
@@ -256,6 +311,7 @@ body {
     font-weight: 600;
 }
 
+/* ---------- Врачи ---------- */
 .doctors-block {
     padding: 24px 0;
 }
@@ -332,6 +388,29 @@ body {
     color: #ffffff;
 }
 
+/* ---------- История приёмов ---------- */
+.history-search {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.history-search input {
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid #5b7e80;
+    background: #2b4446;
+    color: #ffffff;
+    font-size: 14px;
+    min-width: 260px;
+}
+
+.history-search input::placeholder {
+    color: #b8d1d1;
+}
+
 .appointments-list {
     display: flex;
     flex-direction: column;
@@ -364,40 +443,184 @@ body {
     font-weight: 600;
 }
 
-.cancel-btn {
-    background: transparent;
-    border: 1px solid #e8a8bc;
-    color: #e8a8bc;
-    padding: 6px 12px;
+.doctor-note {
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: #3a5a5c;
     border-radius: 6px;
-    cursor: pointer;
     font-size: 12px;
-    transition: 0.2s;
+    color: #e8a8bc;
 }
 
-.cancel-btn:hover {
-    background: #e8a8bc;
-    color: #2f4b4d;
+/* ---------- Врач ---------- */
+.doctor-app-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.complete-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.complete-input {
+    flex: 1;
+    min-width: 240px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #5b7e80;
+    background: #2b4446;
+    color: #ffffff;
+    font-size: 13px;
+}
+
+.block-form {
+    display: flex;
+    gap: 8px;
+}
+
+.block-reason {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #5b7e80;
+    background: #2b4446;
+    color: #fff;
+    font-size: 12px;
+}
+
+/* ---------- Админ ---------- */
+.admin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.admin-card {
+    background: #2b4446;
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid #486b6d;
+}
+
+.stat-card {
+    background: rgba(255,255,255,0.12);
+    border: none;
+}
+
+.stat-label {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+}
+
+.admin-app-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.admin-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.reschedule-form {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    border-top: 1px solid #486b6d;
+    padding-top: 8px;
+}
+
+.reschedule-label {
+    font-size: 12px;
+    color: #d6e4e5;
+}
+
+.admin-select {
+    flex: 1;
+    min-width: 220px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid #5b7e80;
+    background: #2b4446;
+    color: #ffffff;
+    font-size: 13px;
+}
+
+.admin-form-card {
+    background: #3a5a5c;
+    color: #ffffff;
+}
+
+.admin-form-card h3 {
+    margin-bottom: 6px;
+}
+
+.admin-hint {
+    font-size: 12px;
+    color: #d6e4e5;
+    margin-bottom: 14px;
 }
 
 .admin-form {
-    max-width: 500px;
-    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
-.admin-form input,
-.admin-form select {
-    padding: 12px 14px;
+.admin-input {
+    padding: 10px 14px;
     border-radius: 8px;
-    border: 1px solid #b8d1d1;
-    background: #ffffff;
-    color: #2f4b4d;
-    font-size: 14px;
+    border: 1px solid #5b7e80;
+    background: #2b4446;
+    color: #ffffff;
+    font-size: 13px;
 }
 
+.admin-input::placeholder {
+    color: #b8d1d1;
+}
+
+.input-row {
+    display: flex;
+    gap: 8px;
+}
+
+.input-row > * {
+    flex: 1;
+}
+
+.admin-slots-title {
+    color: #2f4b4d;
+    margin-bottom: 12px;
+}
+
+.admin-slots-title.light {
+    color: #ffffff;
+}
+
+.slot-admin-item {
+    background: #3a5a5c;
+    color: #ffffff;
+}
+
+/* ---------- Модалка ---------- */
 .modal {
     display: none;
     position: fixed;
@@ -419,6 +642,8 @@ body {
     border-radius: 16px;
     width: 100%;
     max-width: 440px;
+    max-height: 90vh;
+    overflow-y: auto;
     position: relative;
 }
 
@@ -462,6 +687,50 @@ body {
     color: #b8d1d1;
 }
 
+.custom-datetime {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.custom-datetime label {
+    font-size: 12px;
+    color: #d6e4e5;
+}
+
+.datetime-row {
+    display: flex;
+    gap: 8px;
+}
+
+.datetime-row > * {
+    flex: 1;
+}
+
+.policy-row {
+    display: flex;
+    gap: 8px;
+}
+
+.policy-row > * {
+    flex: 1;
+}
+
+.form-label {
+    font-size: 12px;
+    color: #d6e4e5;
+}
+
+.consent-label {
+    font-size: 12px;
+    color: #d6e4e5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+/* ---------- Адаптив ---------- */
 @media (max-width: 768px) {
     .nav {
         display: none;
@@ -473,5 +742,10 @@ body {
     .services-grid,
     .doctors-grid {
         grid-template-columns: 1fr;
+    }
+    .datetime-row,
+    .policy-row,
+    .input-row {
+        flex-direction: column;
     }
 }

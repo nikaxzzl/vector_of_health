@@ -7,7 +7,6 @@ function openSlotBooking(btn) {
     const dateInput = document.getElementById('inputDate');
     const timeInput = document.getElementById('inputTime');
 
-    // Получаем данные из data-атрибутов кнопки
     const doctorId = btn.getAttribute('data-doctor-id');
     const doctorName = btn.getAttribute('data-doctor-name');
     const spec = btn.getAttribute('data-specialty');
@@ -18,7 +17,6 @@ function openSlotBooking(btn) {
     if (docSelect) docSelect.value = String(doctorId);
     if (slotInput) slotInput.value = slotId;
 
-    // Слот уже выбран — ручной ввод даты/времени скрыт
     if (customBlock) customBlock.style.display = 'none';
     if (dateInput) { dateInput.required = false; dateInput.value = ''; }
     if (timeInput) { timeInput.required = false; timeInput.value = ''; }
@@ -84,7 +82,6 @@ function updateTimeMax() {
     const m = opt && opt.text.match(/(\d+)\s*мин/);
     const dur = m ? parseInt(m[1], 10) : 30;
 
-    // 22:00 минус длительность приёма
     const end = new Date(2000, 0, 1, 22, 0, 0);
     end.setMinutes(end.getMinutes() - dur);
     const hh = String(end.getHours()).padStart(2, '0');
